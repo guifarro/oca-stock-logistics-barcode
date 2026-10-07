@@ -76,3 +76,29 @@ class TestProductMultiBarcode(TransactionCase):
             ]
         )
         self.assertEqual(len(products), 2)
+
+    def test_search_through_relation_with_barcode_ids(self):
+        """A domain that reaches product.product through a relation and mixes
+        ``barcode`` with ``barcode_ids.name`` arrives at ``_search`` already
+        optimized, with internal ``any!`` conditions. Rebuilding it as a list
+        made ``Domain()`` reject them (point_of_sale order search by product)."""
+        self.product_1.barcode_ids = [
+            (0, 0, {"name": self.valid_barcode_1}),
+            (0, 0, {"name": self.valid_barcode2_1}),
+        ]
+        templates = self.env["product.template"].search(
+            [
+                "|",
+                ("product_variant_ids.barcode", "ilike", self.valid_barcode2_1),
+                (
+                    "product_variant_ids.barcode_ids.name",
+                    "ilike",
+                    self.valid_barcode2_1,
+                ),
+            ]
+        )
+        self.assertEqual(templates, self.product_1.product_tmpl_id)
+        templates = self.env["product.template"].search(
+            [("product_variant_ids.barcode", "=", self.valid_barcode2_1)]
+        )
+        self.assertEqual(templates, self.product_1.product_tmpl_id)
